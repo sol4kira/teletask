@@ -2,16 +2,56 @@ import Task from "../models/task.js";
 import Plan from "../models/plan.js";
 import isValidObjectId from "../utils/validate-object-id.js";
 import isValidDate from "../utils/validate-date.js"
+import isValidEnumValue from "../utils/validate-enum.js"
+import {isValidTitle, isValidDescription } from "../utils/validate-text.js"
+
+
+const ALLOWED_CREATE_FIELDS = [
+    "title",
+    "description",
+    "status",
+    "priority",
+    "startAt",
+    "dueAt",
+    "plan"
+];
+
+const ALLOWED_UPDATE_FIELDS = [
+    "title",
+    "description",
+    "status",
+    "priority",
+    "startAt",
+    "dueAt",
+    "plan"
+];
+
+const TASK_STATUS = [
+    "todo",
+    "in_progress",
+    "completed",
+    "cancelled"
+];
+
+const TASK_PRIORITIES = ["low", "medium", "high"];
+
 
 //Create Task
 const createTask = async(taskData) =>{
 
-    if(typeof taskData.title !== "string"  || !taskData.title.trim()){
-        return {message:"Task needs a title."}
+    // Create task whitelist check
+    const keys = Object.keys(taskData);
+    const invalidKeys = keys.filter(
+        key => !ALLOWED_CREATE_FIELDS.includes(key)
+    );
+    if (invalidKeys.length > 0) {
+        return {
+            message: `Invalid fields: ${invalidKeys.join(", ")}`
+        };
     }
 
     let planValue = null;
-    if (taskData.plan) {
+    if (taskData.plan !== undefined && taskData.plan !== null){
         if (!isValidObjectId(taskData.plan)) {
             return { message: "Invalid plan ID." };
         }
@@ -21,6 +61,26 @@ const createTask = async(taskData) =>{
         }
     }
 
+    
+    if(taskData.title !== undefined && !isValidTitle(taskData.title)){
+        return {message:"Task needs a title."}
+    }
+    if(!isValidDescription(taskData.description)){
+        return{message:"Invalid description format."}
+    }
+
+    if (
+        taskData.status !== undefined &&
+        !isValidEnumValue(taskData.status, TASK_STATUS)
+    ) {
+        return { message: "Invalid task status." };
+    }
+    if (
+        taskData.priority !== undefined &&
+        !isValidEnumValue(taskData.priority, TASK_PRIORITIES)
+    ) {
+        return { message: "Invalid task priority." };
+    }
     // Validate Task dates
     if (taskData.startAt !== undefined && taskData.startAt !== null) {
         if (!isValidDate(taskData.startAt)) {
@@ -123,10 +183,48 @@ const getAllTasks = async (filters = {}) => {
 
 // Update an existing task
 const updateTask = async (taskId, updates) => {
+
+    const keys = Object.keys(updates);
+    const invalidKeys = keys.filter(
+        key => !ALLOWED_UPDATE_FIELDS.includes(key)
+    );
+
+    if (keys.length === 0) {
+        return { message: "No update fields provided." };
+    }
+
+    if (invalidKeys.length > 0) {
+        return {
+            message: `Invalid fields: ${invalidKeys.join(", ")}`
+        };
+    }
+    
+    if(
+    updates.title !== undefined &&
+    !isValidTitle(updates.title)
+    ){
+        return {message:"Invalid title format."}
+    }
+    if(!isValidDescription(updates.description)){
+        return{message:"Invalid description format."}
+    }
+
+    if (
+        updates.status !== undefined &&
+        !isValidEnumValue(updates.status, TASK_STATUS)
+    ) {
+        return { message: "Invalid task status." };
+    }
+    if (
+        updates.priority !== undefined &&
+        !isValidEnumValue(updates.priority, TASK_PRIORITIES)
+    ) {
+        return { message: "Invalid task priority." };
+    }
+
     if (!isValidObjectId(taskId)) {
         return { message: "Invalid task ID." };
     }
-
     const task = await Task.findById(taskId);
     if (!task) {
         return { message: "Task not found." };

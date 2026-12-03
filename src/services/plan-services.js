@@ -2,13 +2,60 @@
 import Task from "../models/task.js";
 import Plan from "../models/plan.js";
 import isValidObjectId from "../utils/validate-object-id.js";
-import isValidDate from "../utils/validate-date.js"
+import isValidDate from "../utils/validate-date.js";
+import isValidEnumValue from "../utils/validate-enum.js";
+import {isValidTitle, isValidDescription } from "../utils/validate-text.js"
+
+const ALLOWED_CREATE_FIELDS = [
+    "title",
+    "goal",
+    "startDate",
+    "endDate",
+    "status"
+];
+
+const ALLOWED_UPDATE_FIELDS = [
+    "title",
+    "goal",
+    "startDate",
+    "endDate",
+    "status"
+];
+
+const PLANED_STATUS = [
+    "planned",
+    "active",
+    "completed",
+    "archived"
+]
 
 // Create a new plan
 const createPlan = async (planData) => {
-    if (typeof planData.title !== "string" || !planData.title.trim()) {
+
+    const keys = Object.keys(planData);
+    const invalidKeys = keys.filter(
+        key => !ALLOWED_CREATE_FIELDS.includes(key)
+    );
+    if (invalidKeys.length > 0) {
+        return {
+            message: `Invalid fields: ${invalidKeys.join(", ")}`
+        };
+    }
+
+    if (!isValidTitle(planData.title)) {
         return { message: "Plan needs a title." };
     }
+    if (!isValidDescription(planData.goal)) {
+        return { message: "Invalid goal format." };
+    }
+
+    if (
+        planData.status !== undefined &&
+        !isValidEnumValue(planData.status, PLANED_STATUS)
+    ) {
+        return { message: "Invalid plan status." };
+    }
+
 
     // Validate Plan start date
     if (planData.startDate !== undefined && planData.startDate !== null) {
@@ -95,6 +142,19 @@ const getPlanTasks = async (planId) => {
 //update plan
 const updatePlan = async (planId, updates) => {
 
+    const keys = Object.keys(updates);
+    const invalidKeys = keys.filter(
+        key => !ALLOWED_UPDATE_FIELDS.includes(key)
+    );
+    if (keys.length === 0) {
+        return { message: "No update fields provided." };
+    }
+    if (invalidKeys.length > 0) {
+        return {
+            message: `Invalid fields: ${invalidKeys.join(", ")}`
+        };
+    }
+
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
@@ -102,10 +162,19 @@ const updatePlan = async (planId, updates) => {
     if (!plan) {
         return { message: "Plan not found." };
     }
-    if (updates.title !== undefined) {
-        if (typeof updates.title !== "string" || !updates.title.trim()) {
-            return { message: "Plan title must be a non-empty string." };
-        }
+
+    if (updates.title !== undefined && !isValidTitle(updates.title)) {
+    return { message: "Invalid title format." };
+    }
+    if (!isValidDescription(updates.goal)) {
+        return { message: "Invalid goal format." };
+    }
+
+    if (
+        updates.status !== undefined &&
+        !isValidEnumValue(updates.status, PLANED_STATUS)
+    ) {
+        return { message: "Invalid plan status." };
     }
 
     // Validate updated start date
