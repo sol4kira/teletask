@@ -2,11 +2,38 @@
 import Task from "../models/task.js";
 import Plan from "../models/plan.js";
 import isValidObjectId from "../utils/validate-object-id.js";
+import isValidDate from "../utils/validate-date.js"
 
 // Create a new plan
 const createPlan = async (planData) => {
-    if (typeof planData.title !== "string"  || !planData.title.trim()) {
+    if (typeof planData.title !== "string" || !planData.title.trim()) {
         return { message: "Plan needs a title." };
+    }
+
+    // Validate Plan start date
+    if (planData.startDate !== undefined && planData.startDate !== null) {
+        if (!isValidDate(planData.startDate)) {
+            return { message: "Invalid plan start date." };
+        }
+    }
+
+    // Validate Plan end date
+    if (planData.endDate !== undefined && planData.endDate !== null) {
+        if (!isValidDate(planData.endDate)) {
+            return { message: "Invalid plan end date." };
+        }
+    }
+
+    // Ensure start date is before end date
+    if (planData.startDate && planData.endDate) {
+        const startDate = new Date(planData.startDate);
+        const endDate = new Date(planData.endDate);
+
+        if (startDate >= endDate) {
+            return {
+                message: "Plan start date must be earlier than its end date."
+            };
+        }
     }
 
     const plan = await Plan.create(planData);
@@ -71,18 +98,68 @@ const updatePlan = async (planId, updates) => {
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
-
     const plan = await Plan.findById(planId);
-
     if (!plan) {
         return { message: "Plan not found." };
     }
-
     if (updates.title !== undefined) {
         if (typeof updates.title !== "string" || !updates.title.trim()) {
             return { message: "Plan title must be a non-empty string." };
+        }
     }
-}
+
+    // Validate updated start date
+    if (updates.startDate !== undefined && updates.startDate !== null) {
+        if (!isValidDate(updates.startDate)) {
+            return { message: "Invalid plan start date." };
+        }
+    }
+
+    // Validate updated end date
+    if (updates.endDate !== undefined && updates.endDate !== null) {
+        if (!isValidDate(updates.endDate)) {
+            return { message: "Invalid plan end date." };
+        }
+    }
+
+    // Determine the final dates after applying updates
+    const finalStartDate = updates.startDate !== undefined ? updates.startDate : plan.startDate;
+    const finalEndDate = updates.endDate !== undefined ? updates.endDate : plan.endDate;
+    
+    // Ensure start date is before end date
+    if (finalStartDate && finalEndDate) {
+        if (new Date(finalStartDate) >= new Date(finalEndDate)) {
+            return {
+                message: "Plan start date must be earlier than its end date."
+            };
+        }
+    }
+
+    // Check whether any Task starts before the Plan
+    if (finalStartDate) {
+        const conflictingTask = await Task.findOne({
+            plan: planId,
+            startAt: { $lt: new Date(finalStartDate) }
+        });
+        if (conflictingTask) {
+            return {
+                message: "Plan start date cannot be later than a linked task's start date."
+            };
+        }
+    }
+
+    // Check whether any Task ends after the Plan
+    if (finalEndDate) {
+        const conflictingTask = await Task.findOne({
+            plan: planId,
+            dueAt: { $gt: new Date(finalEndDate) }
+        });
+        if (conflictingTask) {
+            return {
+                message: "Plan end date cannot be earlier than a linked task's due date."
+            };
+        }
+    }
 
     Object.assign(plan, updates);
 
