@@ -13,7 +13,7 @@ const planSchema = new mongoose.Schema(
     {
         title:{
             type:String,
-            default:true,
+            required:true,
             trim:true,
         },
         goal:{
