@@ -1,16 +1,11 @@
 
 import taskSessions from "./task-handler.js";
 import { Markup } from "telegraf";
-import {
-    createTask
-} from "../../services/task-services.js";
-import {
-    parseTaskDate,
-    hasExplicitTaskTime
-} from "../../utils/parse-task-date.js";
+import {createTask} from "../../services/task-services.js";
+import { parseTaskDate, hasExplicitTaskTime} from "../../utils/parse-task-date.js";
+import { aiTaskSessions, handleAITask, handleAIClarification } from "./ai-task-handler.js";
 
 const TIME_ZONE = "Africa/Addis_Ababa";
-
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
     timeZone: TIME_ZONE,
     dateStyle: "medium",
@@ -97,13 +92,14 @@ export function handleText(ctx) {
     const message = ctx.message.text.trim();
     const session = taskSessions.get(userId);
 
-    if (!session) {
-        return ctx.reply(
-            "I can help you manage your tasks. Use /newtask to create a task."
-        );
+    if (session) {
+    } else {
+        if (aiTaskSessions.has(userId)) {
+            return handleAIClarification(ctx, message);
+        }
+        return handleAITask(ctx, message);
     }
 
-    // Collect task title.
     if (session.step === "title") {
         if (!message) {
             return ctx.reply("Please enter a valid task title.");

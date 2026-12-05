@@ -1,6 +1,7 @@
 import { Telegraf } from "telegraf";
 import { handleText, handleDescriptionChoice, handlePriorityChoice, handleTaskDateChoice, handleTaskReviewChoice} from "./handlers/text-handler.js";
 import { startTaskCreation } from "./handlers/task-handler.js";
+import { handleAITaskReview } from "./handlers/ai-task-handler.js";
 
 export function createBot() {
     const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -23,5 +24,6 @@ export function createBot() {
     bot.action(/^priority_(low|medium|high|skip)$/, handlePriorityChoice);
     bot.action(/^task_(confirm|cancel)$/, handleTaskReviewChoice);
     bot.action(/^(start_date|due_date)_(set|skip)$/,handleTaskDateChoice);
+    bot.action(/^ai_task_(confirm|cancel)$/,handleAITaskReview);
     return bot;
 }
