@@ -233,7 +233,15 @@ export const createTaskInterpreter = (provider) => {
                 39. Set status to "ready" when the task is sufficiently understood.
                 40. When status is "ready", clarificationQuestion and clarificationReason must be null.
                 41. Always return every field required by the JSON schema.
-            `;
+
+                TITLE EXTRACTION RULES:
+                - Generate a concise, meaningful title from the action and subject in the user's message.
+                - For example, "studying Java" should produce the title "Study Java".
+                - For example, "finish my database assignment" should produce "Finish database assignment".
+                - Do not ask the user to provide a title when an action and subject can be identified.
+                - Use clarification only when the actual task or its subject cannot reasonably be determined.
+                - Never invent a subject that the user did not provide.
+                `;
 
             const startedAt = Date.now();
 

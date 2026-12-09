@@ -4,8 +4,8 @@
   "description": "AI-powered personal task and schedule assistant",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node src/app.js",
+   "test": "node --test src/ai/Test/test-task-interpreter.js src/ai/Test/test-task-validator.js src/ai/Test/test-gemini-provider.js src/ai/Test/test-ai-provider-selection.js",
+   "start": "node src/app.js",
     "dev": "nodemon src/app.js"
   },
   "keywords": [],

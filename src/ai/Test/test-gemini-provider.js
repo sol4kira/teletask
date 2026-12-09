@@ -1,50 +1,35 @@
 
+import test from "node:test";
 import assert from "node:assert/strict";
 import { createGeminiProvider } from "../gemini-provider.js";
-
-let passed = 0;
-let failed = 0;
 
 const validPrompt = "Extract a task from: Study databases tomorrow.";
 
 const validResponse = {
-    title: "Study databases",
-    description: null,
-    priority: "medium",
-    startAt: null,
-    dueAt: "2026-12-06T06:00:00.000Z",
-    needsClarification: false,
-    clarificationQuestion: null
+    status: "ready",
+    task: {
+        title: "Study databases",
+        description: null,
+        priority: "medium",
+        startAt: null,
+        dueAt: "2026-12-06T06:00:00.000Z",
+        scheduleType: "deadline"
+    },
+    clarificationQuestion: null,
+    clarificationReason: null
 };
 
 // Creates a mock Gemini client.
-const createMockClient = (response = JSON.stringify(validResponse)) => {
-    return {
-        models: {
-            async generateContent(request) {
-                return {
-                    text: response
-                };
-            }
+const createMockClient = (response = JSON.stringify(validResponse)) => ({
+    models: {
+        async generateContent() {
+            return { text: response };
         }
-    };
-};
-
-// Test runner.
-const runTest = async (name, testFunction) => {
-    try {
-        await testFunction();
-        console.log(`PASSED: ${name}`);
-        passed++;
-    } catch (error) {
-        console.error(`FAILED: ${name}`);
-        console.error(error.message);
-        failed++;
     }
-};
+});
 
-// TEST 1: Reject missing API key when no client is injected.
-await runTest("Reject missing API key", async () => {
+// 1. Reject a missing API key when no client is injected.
+test("Reject missing API key", () => {
     assert.throws(
         () => createGeminiProvider({
             apiKey: "",
@@ -54,8 +39,8 @@ await runTest("Reject missing API key", async () => {
     );
 });
 
-// TEST 2: Reject invalid Gemini client.
-await runTest("Reject invalid Gemini client", async () => {
+// 2. Reject an invalid Gemini client.
+test("Reject invalid Gemini client", () => {
     assert.throws(
         () => createGeminiProvider({
             client: {}
@@ -64,8 +49,8 @@ await runTest("Reject invalid Gemini client", async () => {
     );
 });
 
-// TEST 3: Reject empty prompt.
-await runTest("Reject empty prompt", async () => {
+// 3. Reject an empty prompt.
+test("Reject empty prompt", async () => {
     const provider = createGeminiProvider({
         client: createMockClient()
     });
@@ -76,8 +61,8 @@ await runTest("Reject empty prompt", async () => {
     );
 });
 
-// TEST 4: Accept valid prompt and return JSON.
-await runTest("Return Gemini JSON response", async () => {
+// 4. Return a valid Gemini JSON response.
+test("Return Gemini JSON response", async () => {
     const provider = createGeminiProvider({
         client: createMockClient()
     });
@@ -88,18 +73,15 @@ await runTest("Return Gemini JSON response", async () => {
     assert.deepEqual(JSON.parse(result), validResponse);
 });
 
-// TEST 5: Verify Gemini receives the correct request configuration.
-await runTest("Send structured JSON request to Gemini", async () => {
+// 5. Verify the task interpretation request configuration.
+test("Send structured interpretation schema to Gemini", async () => {
     let receivedRequest;
 
     const trackingClient = {
         models: {
             async generateContent(request) {
                 receivedRequest = request;
-
-                return {
-                    text: JSON.stringify(validResponse)
-                };
+                return { text: JSON.stringify(validResponse) };
             }
         }
     };
@@ -111,30 +93,86 @@ await runTest("Send structured JSON request to Gemini", async () => {
     await provider.generateTaskDraft(validPrompt);
 
     assert.equal(receivedRequest.contents, validPrompt);
-
     assert.equal(
         receivedRequest.config.responseMimeType,
         "application/json"
     );
 
-    assert.ok(receivedRequest.config.responseJsonSchema);
+    const schema = receivedRequest.config.responseJsonSchema;
+
+    assert.ok(schema);
+    assert.deepEqual(
+        schema.required,
+        [
+            "status",
+            "task",
+            "clarificationQuestion",
+            "clarificationReason"
+        ]
+    );
 
     assert.deepEqual(
-        receivedRequest.config.responseJsonSchema.required,
+        schema.properties.task.required,
         [
             "title",
             "description",
             "priority",
             "startAt",
             "dueAt",
-            "needsClarification",
-            "clarificationQuestion"
+            "scheduleType"
         ]
     );
 });
 
-// TEST 6: Reject empty Gemini response.
-await runTest("Reject empty Gemini response", async () => {
+// 6. Verify the task edit request uses the edit schema.
+test("Send structured edit schema to Gemini", async () => {
+    let receivedRequest;
+
+    const trackingClient = {
+        models: {
+            async generateContent(request) {
+                receivedRequest = request;
+                return { text: "{}" };
+            }
+        }
+    };
+
+    const provider = createGeminiProvider({
+        client: trackingClient
+    });
+
+    await provider.generateTaskDraft(validPrompt, {
+        type: "edit"
+    });
+
+    const schema = receivedRequest.config.responseJsonSchema;
+
+    assert.deepEqual(
+        schema.required,
+        [
+            "status",
+            "changedFields",
+            "changes",
+            "clarificationQuestion",
+            "clarificationReason"
+        ]
+    );
+
+    assert.deepEqual(
+        schema.properties.changes.required,
+        [
+            "title",
+            "description",
+            "priority",
+            "startAt",
+            "dueAt",
+            "scheduleType"
+        ]
+    );
+});
+
+// 7. Reject an empty Gemini response.
+test("Reject empty Gemini response", async () => {
     const provider = createGeminiProvider({
         client: createMockClient("")
     });
@@ -145,8 +183,8 @@ await runTest("Reject empty Gemini response", async () => {
     );
 });
 
-// TEST 7: Propagate Gemini API errors.
-await runTest("Propagate Gemini API errors", async () => {
+// 8. Propagate Gemini API errors.
+test("Propagate Gemini API errors", async () => {
     const failingClient = {
         models: {
             async generateContent() {
@@ -164,13 +202,3 @@ await runTest("Propagate Gemini API errors", async () => {
         /Simulated Gemini API failure/
     );
 });
-
-// Final results.
-console.log("\n========== TEST RESULTS ==========");
-console.log(`Passed: ${passed}`);
-console.log(`Failed: ${failed}`);
-console.log(`Total: ${passed + failed}`);
-
-if (failed > 0) {
-    process.exitCode = 1;
-}

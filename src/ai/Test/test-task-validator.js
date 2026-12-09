@@ -1,4 +1,5 @@
 
+import test from "node:test";
 import assert from "node:assert/strict";
 import { validateTaskInterpretation } from "../task-validator.js";
 
@@ -370,35 +371,18 @@ const additionalDateTests = [
     }
 ];
 
+// Combine all validation cases.
 const allTests = [...tests, ...additionalDateTests];
 
-let passed = 0;
-let failed = 0;
-
-for (const test of allTests) {
-    try {
-        const result = validateTaskInterpretation(test.draft);
+// Register every validation case with Node's test runner.
+for (const testCase of allTests) {
+    test(testCase.name, () => {
+        const result = validateTaskInterpretation(testCase.draft);
 
         assert.equal(
             result.valid,
-            test.expected,
-            `Expected valid=${test.expected}, received valid=${result.valid}. Errors: ${result.errors.join("; ")}`
+            testCase.expected,
+            `Expected valid=${testCase.expected}, received valid=${result.valid}. Errors: ${result.errors.join("; ")}`
         );
-
-        passed++;
-        console.log(`PASSED: ${test.name}`);
-    } catch (error) {
-        failed++;
-        console.error(`FAILED: ${test.name}`);
-        console.error(error.message);
-    }
-}
-
-console.log("\n========== TEST RESULTS ==========");
-console.log(`Passed: ${passed}`);
-console.log(`Failed: ${failed}`);
-console.log(`Total: ${allTests.length}`);
-
-if (failed > 0) {
-    process.exitCode = 1;
+    });
 }

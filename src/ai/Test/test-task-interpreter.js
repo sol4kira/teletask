@@ -1,21 +1,26 @@
 
+import test from "node:test";
 import assert from "node:assert/strict";
 import { createTaskInterpreter } from "../task-interpreter.js";
 
-// Mock AI response matching our existing seven-field schema.
+// Current interpretation structure.
 const validDraft = {
-    title: "Study database systems",
-    description: null,
-    priority: "medium",
-    startAt: null,
-    dueAt: "2026-12-06T06:00:00.000Z",
-    needsClarification: false,
-    clarificationQuestion: null
+    status: "ready",
+    task: {
+        title: "Study database systems",
+        description: null,
+        priority: "medium",
+        startAt: null,
+        dueAt: "2026-12-06T06:00:00.000Z",
+        scheduleType: "deadline"
+    },
+    clarificationQuestion: null,
+    clarificationReason: null
 };
 
-// Mock provider so we can test without connecting to Gemini.
+// Mock provider: no external AI API calls.
 const mockProvider = {
-    async generateTaskDraft(prompt) {
+    async generateTaskDraft() {
         return JSON.stringify(validDraft);
     }
 };
@@ -26,39 +31,26 @@ const validInput = {
     timeZone: "Africa/Addis_Ababa"
 };
 
-let passed = 0;
-let failed = 0;
-
-const runTest = async (name, testFunction) => {
-    try {
-        await testFunction();
-        console.log(`PASSED: ${name}`);
-        passed++;
-    } catch (error) {
-        console.error(`FAILED: ${name}`);
-        console.error(error.message);
-        failed++;
-    }
-};
-
-// TEST 1: Reject missing provider.
-await runTest("Reject missing provider", async () => {
+// TEST 1
+test("Reject missing provider", () => {
     assert.throws(
         () => createTaskInterpreter(null),
         TypeError
     );
 });
 
-// TEST 2: Reject provider without required method.
-await runTest("Reject invalid provider method", async () => {
+// TEST 2
+test("Reject invalid provider method", () => {
     assert.throws(
-        () => createTaskInterpreter({ generate: async () => "{}" }),
+        () => createTaskInterpreter({
+            generate: async () => "{}"
+        }),
         TypeError
     );
 });
 
-// TEST 3: Reject empty message.
-await runTest("Reject empty message", async () => {
+// TEST 3
+test("Reject empty message", async () => {
     const interpreter = createTaskInterpreter(mockProvider);
 
     await assert.rejects(
@@ -70,8 +62,8 @@ await runTest("Reject empty message", async () => {
     );
 });
 
-// TEST 4: Reject missing reference time.
-await runTest("Reject missing reference time", async () => {
+// TEST 4
+test("Reject missing reference time", async () => {
     const interpreter = createTaskInterpreter(mockProvider);
 
     await assert.rejects(
@@ -83,8 +75,8 @@ await runTest("Reject missing reference time", async () => {
     );
 });
 
-// TEST 5: Reject invalid reference time.
-await runTest("Reject invalid reference time", async () => {
+// TEST 5
+test("Reject invalid reference time", async () => {
     const interpreter = createTaskInterpreter(mockProvider);
 
     await assert.rejects(
@@ -96,8 +88,8 @@ await runTest("Reject invalid reference time", async () => {
     );
 });
 
-// TEST 6: Reject missing timezone.
-await runTest("Reject missing timezone", async () => {
+// TEST 6
+test("Reject missing timezone", async () => {
     const interpreter = createTaskInterpreter(mockProvider);
 
     await assert.rejects(
@@ -109,8 +101,8 @@ await runTest("Reject missing timezone", async () => {
     );
 });
 
-// TEST 7: Accept valid input and return task draft.
-await runTest("Accept valid input and return task draft", async () => {
+// TEST 7
+test("Accept valid input and return interpretation", async () => {
     const interpreter = createTaskInterpreter(mockProvider);
 
     const result = await interpreter.interpretTaskMessage(validInput);
@@ -118,16 +110,26 @@ await runTest("Accept valid input and return task draft", async () => {
     assert.deepEqual(result, validDraft);
 });
 
-// TEST 8: Reject malformed provider JSON.
-await runTest("Reject malformed provider JSON", async () => {
+// TEST 8
+test("Reject malformed provider JSON", async () => {
     const invalidProvider = {
         async generateTaskDraft() {
             return "This is not JSON";
         }
     };
 
-// TEST 9: Verify provider receives all time context.
-await runTest("Pass message, reference time, and timezone to provider", async () => {
+    const interpreter = createTaskInterpreter(invalidProvider);
+
+    await assert.rejects(
+        interpreter.interpretTaskMessage(validInput),
+        {
+            message: "interpretTaskMessage: AI provider returned invalid JSON."
+        }
+    );
+});
+
+// TEST 9
+test("Pass message, reference time, and timezone to provider", async () => {
     let receivedPrompt = "";
 
     const trackingProvider = {
@@ -141,39 +143,59 @@ await runTest("Pass message, reference time, and timezone to provider", async ()
 
     await interpreter.interpretTaskMessage(validInput);
 
-    assert.ok(
-        receivedPrompt.includes(validInput.message),
-        "Prompt must contain the original message"
-    );
-
-    assert.ok(
-        receivedPrompt.includes(validInput.referenceTime),
-        "Prompt must contain the reference time"
-    );
-
-    assert.ok(
-        receivedPrompt.includes(validInput.timeZone),
-        "Prompt must contain the timezone"
-    );
+    assert.ok(receivedPrompt.includes(validInput.message));
+    assert.ok(receivedPrompt.includes(validInput.referenceTime));
+    assert.ok(receivedPrompt.includes(validInput.timeZone));
 });
 
 
-    const interpreter = createTaskInterpreter(invalidProvider);
+test("Include title extraction rules and return the generated task title", async () => {
+    let receivedPrompt;
 
-    await assert.rejects(
-        interpreter.interpretTaskMessage(validInput),
-        {
-            message: "interpretTaskMessage: AI provider returned invalid JSON"
+    const expectedInterpretation = {
+        status: "ready",
+        task: {
+            title: "Study Java",
+            description: null,
+            priority: "medium",
+            startAt: "2026-12-10T13:00:00.000Z",
+            dueAt: "2026-12-10T14:00:00.000Z",
+            scheduleType: "scheduled"
+        },
+        clarificationQuestion: null,
+        clarificationReason: null
+    };
+
+    const provider = {
+        async generateTaskDraft(prompt) {
+            receivedPrompt = prompt;
+            return JSON.stringify(expectedInterpretation);
         }
+    };
+
+    const interpreter = createTaskInterpreter(provider);
+
+    const result = await interpreter.interpretTaskMessage({
+        message: "Schedule studying Java tomorrow from 4 PM to 5 PM.",
+        referenceTime: "2026-12-09T10:00:00+03:00",
+        timeZone: "Africa/Addis_Ababa"
+    });
+
+    // Verify that the title extraction instructions reach the provider.
+    assert.ok(
+        receivedPrompt.includes(
+            'For example, "studying Java" should produce the title "Study Java".'
+        )
     );
+
+    assert.ok(
+        receivedPrompt.includes(
+            "Do not ask the user to provide a title when an action and subject can be identified."
+        )
+    );
+
+    // Verify that the interpreter returns the structured response.
+    assert.equal(result.status, "ready");
+    assert.equal(result.task.title, "Study Java");
+    assert.equal(result.task.scheduleType, "scheduled");
 });
-
-// Final results.
-console.log("\n========== TEST RESULTS ==========");
-console.log(`Passed: ${passed}`);
-console.log(`Failed: ${failed}`);
-console.log(`Total: ${passed + failed}`);
-
-if (failed > 0) {
-    process.exitCode = 1;
-}
