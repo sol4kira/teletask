@@ -1,9 +1,9 @@
 
 import "dotenv/config";
 
-import { createGeminiProvider } from "./gemini-provider.js";
-import { createTaskInterpreter } from "./task-interpreter.js";
-import { validateTaskDraft } from "./task-validator.js";
+import { createGeminiProvider } from "../gemini-provider.js";
+import { createTaskInterpreter } from "../task-interpreter.js";
+import { validateTaskDraft } from "../task-validator.js";
 
 const provider = createGeminiProvider();
 const interpreter = createTaskInterpreter(provider);

@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { createTaskInterpreter } from "./task-interpreter.js";
+import { createTaskInterpreter } from "../task-interpreter.js";
 
 // Mock AI response matching our existing seven-field schema.
 const validDraft = {

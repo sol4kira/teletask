@@ -1,7 +1,7 @@
 import { Telegraf } from "telegraf";
 import { handleText, handleDescriptionChoice, handlePriorityChoice, handleTaskDateChoice, handleTaskReviewChoice} from "./handlers/text-handler.js";
 import { startTaskCreation } from "./handlers/task-handler.js";
-import { handleAITaskReview } from "./handlers/ai-task-handler.js";
+import { handleAITaskReview ,handleAITaskEdit} from "./handlers/ai-task-handler.js";
 
 export function createBot() {
     const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -10,9 +10,11 @@ export function createBot() {
     }
     const bot = new Telegraf(token);
     bot.telegram.setMyCommands([
-        { command: "start", description: "Start TeleTask" },
-        { command: "newtask", description: "Create a new task" }
-    ]);
+    { command: "start", description: "Start TeleTask" },
+    { command: "newtask", description: "Create a new task" }
+]).catch(error => {
+    console.error("[Telegram Commands Error]", error);
+});
 
     bot.start((ctx) => {
         ctx.reply("Welcome to TeleTask! Your personal task assistant is ready.");
@@ -25,5 +27,12 @@ export function createBot() {
     bot.action(/^task_(confirm|cancel)$/, handleTaskReviewChoice);
     bot.action(/^(start_date|due_date)_(set|skip)$/,handleTaskDateChoice);
     bot.action(/^ai_task_(confirm|cancel)$/,handleAITaskReview);
+    bot.action("ai_task_edit", handleAITaskEdit);
+    bot.catch((error, ctx) => {
+    console.error(
+        `[Telegram Error] Update ${ctx.update.update_id}:`,
+        error
+    );
+});
     return bot;
 }

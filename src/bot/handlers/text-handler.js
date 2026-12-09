@@ -3,7 +3,7 @@ import taskSessions from "./task-handler.js";
 import { Markup } from "telegraf";
 import {createTask} from "../../services/task-services.js";
 import { parseTaskDate, hasExplicitTaskTime} from "../../utils/parse-task-date.js";
-import { aiTaskSessions, handleAITask, handleAIClarification } from "./ai-task-handler.js";
+import {aiTaskSessions,handleAITask,handleAIClarification,handleAIEditMessage} from "./ai-task-handler.js";
 
 const TIME_ZONE = "Africa/Addis_Ababa";
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
@@ -92,13 +92,44 @@ export function handleText(ctx) {
     const message = ctx.message.text.trim();
     const session = taskSessions.get(userId);
 
-    if (session) {
-    } else {
-        if (aiTaskSessions.has(userId)) {
+    
+    if (!session) {
+        const aiSession = aiTaskSessions.get(userId);
+    
+        // No active AI session: start a new task interpretation.
+        if (!aiSession) {
+            return handleAITask(ctx, message);
+        }
+    
+        // The AI is waiting for an answer to a clarification question.
+        if (aiSession.step === "clarification") {
             return handleAIClarification(ctx, message);
         }
-        return handleAITask(ctx, message);
+        if (aiSession.step === "editing") {
+            return handleAIEditMessage(ctx, message);
+        }
+        // The AI is waiting for the user to review the task.
+        if (aiSession.step === "review") {
+            return ctx.reply(
+                "Your task is waiting for review.\n\n" +
+                "Please use Confirm or Cancel to continue."
+            );
+        }
+    
+        // Prevent messages from interfering while the task is being saved.
+        if (aiSession.step === "saving") {
+            return ctx.reply(
+                "Your task is currently being saved. Please wait."
+            );
+        }
+    
+        // Handle unexpected session states safely.
+        return ctx.reply(
+            "Your task session is in an unexpected state. " +
+            "Please cancel it and start again."
+        );
     }
+
 
     if (session.step === "title") {
         if (!message) {

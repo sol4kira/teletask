@@ -25,11 +25,13 @@ async function startServer() {
     try {
         await connectDB();
 
-        await bot.launch();
-
         app.listen(PORT, () => {
             console.log(`TeleTask server running on port ${PORT}`);
         });
+
+        await bot.launch();
+
+        console.log("Telegram bot started successfully.");
     } catch (error) {
         console.error("Failed to start TeleTask:", error);
         process.exit(1);

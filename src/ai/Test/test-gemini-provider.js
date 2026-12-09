@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { createGeminiProvider } from "./gemini-provider.js";
+import { createGeminiProvider } from "../gemini-provider.js";
 
 let passed = 0;
 let failed = 0;
