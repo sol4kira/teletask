@@ -22,7 +22,7 @@ const ALLOWED_UPDATE_FIELDS = [
     "status"
 ];
 
-const PLANED_STATUS = [
+const PLANNED_STATUSES = [
     "planned",
     "active",
     "completed",
@@ -30,8 +30,13 @@ const PLANED_STATUS = [
 ]
 
 // Create a new plan
-const createPlan = async (planData) => {
-
+const createPlan = async (planData,ownerTelegramId) => {
+    if (
+        typeof ownerTelegramId !== "string" ||
+        ownerTelegramId.trim() === ""
+    ) {
+        return { message: "Valid owner ID is required." };
+    }
     const keys = Object.keys(planData);
     const invalidKeys = keys.filter(
         key => !ALLOWED_CREATE_FIELDS.includes(key)
@@ -51,7 +56,7 @@ const createPlan = async (planData) => {
 
     if (
         planData.status !== undefined &&
-        !isValidEnumValue(planData.status, PLANED_STATUS)
+        !isValidEnumValue(planData.status, PLANNED_STATUSES)
     ) {
         return { message: "Invalid plan status." };
     }
@@ -83,7 +88,7 @@ const createPlan = async (planData) => {
         }
     }
 
-    const plan = await Plan.create(planData);
+    const plan = await Plan.create({...planData,ownerTelegramId});
 
     return {
         message: "Plan created successfully.",
@@ -91,13 +96,19 @@ const createPlan = async (planData) => {
     };
 };
 
-const getPlanById = async (planId) => {
-
+const getPlanById = async (planId,ownerTelegramId) => {
+    if (
+        typeof ownerTelegramId !== "string" ||
+        ownerTelegramId.trim() === ""
+    ) {
+        return { message: "Valid owner ID is required." };
+    }
+    
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
 
-    const plan = await Plan.findById(planId);
+    const plan = await Plan.findOne({_id: planId,ownerTelegramId});
 
     if (!plan) {
         return { message: "Plan not found." };
@@ -106,13 +117,27 @@ const getPlanById = async (planId) => {
     return { message: "Plan retrieved successfully.", plan };
 };
 
-const getAllPlans = async (filters = {}) => {
+// Get all tasks belonging to a plan
+const getAllPlans = async (filters = {}, ownerTelegramId) => {
 
-    if (filters.plan && !isValidObjectId(filters.plan)) {
-        return { message: "Invalid plan ID." };
+    if (
+        typeof ownerTelegramId !== "string" ||
+        ownerTelegramId.trim() === ""
+    ) {
+        return { message: "Valid owner ID is required." };
     }
 
-    const plans = await Plan.find(filters).sort({ createdAt: -1 });
+    const query = { ownerTelegramId };
+
+    if (filters.status !== undefined) {
+        if (!isValidEnumValue(filters.status, PLANNED_STATUSES)) {
+            return { message: "Invalid plan status." };
+        }
+
+        query.status = filters.status;
+    }
+
+    const plans = await Plan.find(query).sort({ createdAt: -1 });
 
     return {
         message: "Plans retrieved successfully.",
@@ -121,27 +146,49 @@ const getAllPlans = async (filters = {}) => {
     };
 };
 
-// Get all tasks belonging to a plan
-const getPlanTasks = async (planId) => {
+const getPlanTasks = async (planId, ownerTelegramId) => {
+    if (
+        typeof ownerTelegramId !== "string" ||
+        ownerTelegramId.trim() === ""
+    ) {
+        return { message: "Valid owner ID is required." };
+    }
 
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
 
-    const plan = await Plan.findById(planId);
+    const plan = await Plan.findOne({
+        _id: planId,
+        ownerTelegramId
+    });
 
     if (!plan) {
         return { message: "Plan not found." };
     }
 
-    const tasks = await Task.find({ plan: planId });
+    const tasks = await Task.find({
+        plan: planId,
+        ownerTelegramId
+    });
 
-    return { plan, count: tasks.length, tasks };
+    return {
+        message: "Plan tasks retrieved successfully.",
+        plan,
+        count: tasks.length,
+        tasks
+    };
 };
 
 //update plan
-const updatePlan = async (planId, updates) => {
-
+const updatePlan = async (planId, updates,ownerTelegramId) => {
+    if (
+        typeof ownerTelegramId !== "string" ||
+        ownerTelegramId.trim() === ""
+    ) {
+        return { message: "Valid owner ID is required." };
+    }
+    
     const keys = Object.keys(updates);
     const invalidKeys = keys.filter(
         key => !ALLOWED_UPDATE_FIELDS.includes(key)
@@ -158,7 +205,7 @@ const updatePlan = async (planId, updates) => {
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
-    const plan = await Plan.findById(planId);
+    const plan = await Plan.findOne({_id:planId,ownerTelegramId});
     if (!plan) {
         return { message: "Plan not found." };
     }
@@ -166,13 +213,16 @@ const updatePlan = async (planId, updates) => {
     if (updates.title !== undefined && !isValidTitle(updates.title)) {
     return { message: "Invalid title format." };
     }
-    if (!isValidDescription(updates.goal)) {
+    if (
+        updates.goal !== undefined &&
+        !isValidDescription(updates.goal)
+    ) {
         return { message: "Invalid goal format." };
     }
 
     if (
         updates.status !== undefined &&
-        !isValidEnumValue(updates.status, PLANED_STATUS)
+        !isValidEnumValue(updates.status, PLANNED_STATUSES  )
     ) {
         return { message: "Invalid plan status." };
     }
@@ -208,6 +258,7 @@ const updatePlan = async (planId, updates) => {
     if (finalStartDate) {
         const conflictingTask = await Task.findOne({
             plan: planId,
+            ownerTelegramId,
             startAt: { $lt: new Date(finalStartDate) }
         });
         if (conflictingTask) {
@@ -221,6 +272,7 @@ const updatePlan = async (planId, updates) => {
     if (finalEndDate) {
         const conflictingTask = await Task.findOne({
             plan: planId,
+            ownerTelegramId,
             dueAt: { $gt: new Date(finalEndDate) }
         });
         if (conflictingTask) {
@@ -238,19 +290,25 @@ const updatePlan = async (planId, updates) => {
 };
 
 // Safe Delete (if task exist plan cant be deleted.)
-const deletePlan = async (planId) => {
-
+const deletePlan = async (planId,ownerTelegramId) => {
+    if (
+        typeof ownerTelegramId !== "string" ||
+        ownerTelegramId.trim() === ""
+    ) {
+        return { message: "Valid owner ID is required." };
+    }
+    
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
 
-    const plan = await Plan.findById(planId);
+    const plan = await Plan.findOne({_id:planId,ownerTelegramId});
 
     if (!plan) {
         return { message: "Plan not found." };
     }
 
-    const linkedTasks = await Task.exists({ plan: planId });
+    await Plan.findOneAndDelete({_id: planId,ownerTelegramId});
 
     if (linkedTasks) {
         return {
@@ -258,7 +316,7 @@ const deletePlan = async (planId) => {
         };
     }
 
-    await Plan.findByIdAndDelete(planId);
+    await Plan.findByIdAndDelete({_id:planId,ownerTelegramId});
 
     return { message: "Plan deleted successfully." };
 };

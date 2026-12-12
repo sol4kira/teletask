@@ -2,6 +2,7 @@ import { Telegraf } from "telegraf";
 import { handleText, handleDescriptionChoice, handlePriorityChoice, handleTaskDateChoice, handleTaskReviewChoice} from "./handlers/text-handler.js";
 import { startTaskCreation } from "./handlers/task-handler.js";
 import { handleAITaskReview ,handleAITaskEdit} from "./handlers/ai-task-handler.js";
+import {userIdVerification} from "./middleware/telegram-identity.js";
 
 export function createBot() {
     const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -9,6 +10,8 @@ export function createBot() {
         throw new Error("Telegram bot token is missing.");
     }
     const bot = new Telegraf(token);
+
+    bot.use(userIdVerification);
     bot.telegram.setMyCommands([
     { command: "start", description: "Start TeleTask" },
     { command: "newtask", description: "Create a new task" }
@@ -17,10 +20,10 @@ export function createBot() {
 });
 
     bot.start((ctx) => {
-        ctx.reply("Welcome to TeleTask! Your personal task assistant is ready.");
+        return ctx.reply("Welcome to TeleTask! Your personal task assistant is ready.");
     });
+        
     bot.command("newtask", startTaskCreation);
-
     bot.on("text", handleText);
     bot.action(/^desc_(add|skip)$/, handleDescriptionChoice);
     bot.action(/^priority_(low|medium|high|skip)$/, handlePriorityChoice);

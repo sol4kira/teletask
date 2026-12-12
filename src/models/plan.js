@@ -11,6 +11,11 @@ const PLANED_STATUS = [
 //Main plan schema
 const planSchema = new mongoose.Schema(
     {
+        ownerTelegramId:{
+            type:String,
+            required:true,
+        },
+
         title:{
             type:String,
             required:true,

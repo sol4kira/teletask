@@ -37,7 +37,14 @@ const TASK_PRIORITIES = ["low", "medium", "high"];
 
 
 //Create Task
-const createTask = async(taskData) =>{
+const createTask = async(taskData, ownerTelegramId) =>{
+    //verify user id
+    if (
+        typeof ownerTelegramId !== "string" ||
+        !ownerTelegramId.trim()
+    ) {
+        return { message: "A valid task owner is required." };
+    }
 
     // Create task whitelist check
     const keys = Object.keys(taskData);
@@ -55,7 +62,7 @@ const createTask = async(taskData) =>{
         if (!isValidObjectId(taskData.plan)) {
             return { message: "Invalid plan ID." };
         }
-        planValue = await Plan.findById(taskData.plan);
+        planValue = await Plan.findOne({_id: taskData.plan,ownerTelegramId});
         if (!planValue) {
             return { message: "The selected plan is not available." };
         }
@@ -124,19 +131,29 @@ const createTask = async(taskData) =>{
         }
     }
 
-    const task = await Task.create(taskData);
+    const task = await Task.create({
+        ...taskData,
+        ownerTelegramId
+    });
     return{message:"Task have been created successfully",task}
 
 }
 
 // Get a task by ID
-const getTaskById = async (taskId) => {
+const getTaskById = async (taskId,ownerTelegramId) => {
+ //verify user id
+    if (
+        typeof ownerTelegramId !== "string" ||
+        !ownerTelegramId.trim()
+    ) {
+        return { message: "A valid task owner is required." };
+    }
 
     if (!isValidObjectId(taskId)) {
         return { message: "Invalid task ID." };
     }
 
-    const task = await Task.findById(taskId);
+    const task = await Task.findOne({_id: taskId,ownerTelegramId});
 
     if (!task) {
         return { message: "Task not found." };
@@ -149,14 +166,21 @@ const getTaskById = async (taskId) => {
 };
 
 // Get all tasks with optional filters
-const getAllTasks = async (filters = {}) => {
+const getAllTasks = async (filters = {},ownerTelegramId) => {
+     //verify user id
+    if (
+        typeof ownerTelegramId !== "string" ||
+        !ownerTelegramId.trim()
+    ) {
+        return { message: "A valid task owner is required." };
+    }
 
     if (filters.plan) {
         if (!isValidObjectId(filters.plan)) {
             return { message: "Invalid plan ID." };
         }
     }    
-    const query = {};
+    const query = {ownerTelegramId};
 
     if (filters.status) {
         query.status = filters.status;
@@ -182,7 +206,14 @@ const getAllTasks = async (filters = {}) => {
 };
 
 // Update an existing task
-const updateTask = async (taskId, updates) => {
+const updateTask = async (taskId, updates,ownerTelegramId) => {
+     //verify user id
+    if (
+        typeof ownerTelegramId !== "string" ||
+        !ownerTelegramId.trim()
+    ) {
+        return { message: "A valid task owner is required." };
+    }
 
     const keys = Object.keys(updates);
     const invalidKeys = keys.filter(
@@ -205,8 +236,11 @@ const updateTask = async (taskId, updates) => {
     ){
         return {message:"Invalid title format."}
     }
-    if(!isValidDescription(updates.description)){
-        return{message:"Invalid description format."}
+    if (
+        updates.description !== undefined &&
+        !isValidDescription(updates.description)
+    ) {
+        return { message: "Invalid description format." };
     }
 
     if (
@@ -225,7 +259,7 @@ const updateTask = async (taskId, updates) => {
     if (!isValidObjectId(taskId)) {
         return { message: "Invalid task ID." };
     }
-    const task = await Task.findById(taskId);
+    const task = await Task.findOne({_id: taskId,ownerTelegramId});
     if (!task) {
         return { message: "Task not found." };
     }
@@ -238,7 +272,7 @@ const updateTask = async (taskId, updates) => {
         if (!isValidObjectId(finalPlanId)) {
             return { message: "Invalid plan ID." };
         }
-        planValue = await Plan.findById(finalPlanId);   
+        planValue = await Plan.findOne({ _id: finalPlanId, ownerTelegramId});  
         if (!planValue) {
             return { message: "The selected plan does not exist." };
         }
@@ -300,13 +334,24 @@ const updateTask = async (taskId, updates) => {
 };
 
 // Delete an existing task
-const deleteTask = async (taskId) => {
+const deleteTask = async (taskId,ownerTelegramId) => {
+    //verify user id
+    if (
+        typeof ownerTelegramId !== "string" ||
+        !ownerTelegramId.trim()
+    ) {
+        return { message: "A valid task owner is required." };
+    }
 
     if (!isValidObjectId(taskId)) {
         return { message: "Invalid task ID." };
     }
     
-    const task = await Task.findById(taskId);
+    const deletedTask = await Task.findOneAndDelete({_id: taskId,ownerTelegramId});
+    
+    if (!deletedTask) {
+        return { message: "Task not found." };
+    }
 
     if (!task) {
         return { message: "Task not found." };

@@ -57,9 +57,15 @@ const statusHistorySchema = new mongoose.Schema(
     {_id:false}
 )
 
-//main task 
+//main task
 const mainTaskSchema = new mongoose.Schema(
     {
+
+        ownerTelegramId:{
+            type:String,
+            required:true,
+        },
+
         title:{
             type:String,
             trim:true,

@@ -506,7 +506,7 @@ export async function handleAITaskReview(ctx) {
         session.step = "saving";
 
         try {
-            const result = await createTask(session.taskData);
+            const result = await createTask(session.taskData,ctx.state.ownerTelegramId);
 
             if (!result.task) {
                 session.step = "review";
