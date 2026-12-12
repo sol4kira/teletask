@@ -353,12 +353,6 @@ const deleteTask = async (taskId,ownerTelegramId) => {
         return { message: "Task not found." };
     }
 
-    if (!task) {
-        return { message: "Task not found." };
-    }
-
-    await Task.findByIdAndDelete(taskId);
-
     return {
         message: "Task deleted successfully."
     };

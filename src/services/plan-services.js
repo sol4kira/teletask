@@ -301,22 +301,23 @@ const deletePlan = async (planId,ownerTelegramId) => {
     if (!isValidObjectId(planId)) {
         return { message: "Invalid plan ID." };
     }
-
     const plan = await Plan.findOne({_id:planId,ownerTelegramId});
 
     if (!plan) {
         return { message: "Plan not found." };
     }
-
-    await Plan.findOneAndDelete({_id: planId,ownerTelegramId});
+    
+    const linkedTasks = await Task.exists({
+        plan: planId,
+        ownerTelegramId
+    });
 
     if (linkedTasks) {
         return {
             message: "Cannot delete this plan because it still has tasks."
         };
     }
-
-    await Plan.findByIdAndDelete({_id:planId,ownerTelegramId});
+    await Plan.findOneAndDelete({_id: planId,ownerTelegramId});
 
     return { message: "Plan deleted successfully." };
 };

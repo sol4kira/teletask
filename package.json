@@ -4,7 +4,7 @@
   "description": "AI-powered personal task and schedule assistant",
   "main": "index.js",
   "scripts": {
-   "test": "node --test src/ai/Test/test-task-interpreter.js src/ai/Test/test-task-validator.js src/ai/Test/test-gemini-provider.js src/ai/Test/test-ai-provider-selection.js",
+   "test": "node --test src/ai/Test/test-task-interpreter.js src/ai/Test/test-task-validator.js src/ai/Test/test-gemini-provider.js src/ai/Test/test-ai-provider-selection.js src/services/Test/test-delete-services.js",
    "start": "node src/app.js",
     "dev": "nodemon src/app.js"
   },
